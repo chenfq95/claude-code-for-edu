@@ -76,6 +76,56 @@ src/
 
 ---
 
+## Build & Run
+
+### Requirements
+
+- Bun 1.2+
+- macOS/Linux shell environment
+
+### Install
+
+```bash
+bun install
+```
+
+### Build CLI
+
+```bash
+bun run build:cli
+```
+
+This compiles `src/` to `dist/` and runs `scripts/postbuild-fix.mjs` to repair import paths and copy non-TS runtime assets.
+
+### Start
+
+```bash
+# show help
+bun dist/main.js --help
+
+# interactive TUI
+bun dist/main.js
+
+# non-interactive
+bun dist/main.js -p "hello"
+```
+
+### Root-Level Structure (after patching)
+
+```
+.
+├── src/                     # leaked source snapshot +补齐缺失文件
+├── dist/                    # build output (generated, ignored)
+├── scripts/                 # postbuild repair scripts
+├── types/                   # type shims for incomplete snapshot
+├── package.json             # build/runtime deps + scripts
+├── tsconfig.json            # TypeScript config
+├── bun.lock                 # dependency lockfile
+└── README.md
+```
+
+---
+
 ## Core Architecture
 
 ### 1. Tool System (`src/tools/`)
@@ -249,6 +299,55 @@ Reusable workflows defined in `skills/` and executed through `SkillTool`. Users 
 ### Plugin Architecture
 
 Built-in and third-party plugins are loaded through the `plugins/` subsystem.
+
+---
+
+## Local Build & Runtime Fixes (2026-04-01)
+
+The leaked snapshot is incomplete and cannot run out-of-the-box. This repository was patched so the CLI can be built and started locally with Bun.
+
+### Added Build Scaffolding
+
+- Added `package.json` (dependencies + scripts)
+- Added `tsconfig.json`
+- Added local type/runtime shims under `types/` and `src/shims/` for missing pieces
+- Added `scripts/postbuild-fix.mjs` to repair `dist/` output after esbuild
+
+### Build/Dist Repair Logic
+
+- Rewrite `src/...` import specifiers in emitted JS to relative `dist/...` paths
+- Copy non-TS assets from `src/` into `dist/` (e.g. `.txt` resources)
+- Handle `.jsx`/`.js` resolution mismatches in emitted files
+- Remove runtime-breaking side-effect imports of `.d.ts` files
+- Inject fallback `MACRO` constants in dist files that reference `MACRO` without declaration
+
+### Missing Source Files Added
+
+- SDK entrypoint types: `src/entrypoints/sdk/controlTypes.ts`, `src/entrypoints/sdk/runtimeTypes.ts`, `src/entrypoints/sdk/toolTypes.ts`, `src/entrypoints/sdk/settingsTypes.generated.ts`
+- Ink/devtools and persistence types: `src/ink/devtools.ts`, `src/utils/filePersistence/types.ts`
+- REPL runtime dependencies: `src/tools/TungstenTool/TungstenLiveMonitor.tsx` (no-op placeholder), `src/utils/ultraplan/prompt.txt`
+
+### Runtime Entry & TUI Fixes
+
+- Added direct executable entry in `src/main.tsx`: `if (import.meta.main) void main().catch(...)`
+- Fixed commander debug flag typo: `-d2e, --debug-to-stderr` -> `--debug-to-stderr`
+- Added fallback `MACRO` constant in `src/main.tsx` for snapshot builds
+- Hardened fatal startup path to exit immediately on top-level `main()` failure (avoid blank hanging process)
+
+### TUI Blank Screen Root Cause (Resolved)
+
+- Symptom: `bun dist/main.js` showed no visible UI in some runs
+- Root cause: REPL dynamic imports failed at runtime due to missing files (`TungstenLiveMonitor`, then `ultraplan/prompt.txt`), causing startup failure after terminal mode switched
+- Fix: add missing files + rebuild; interactive TUI now renders normally
+
+### Current Build/Run Commands
+
+```bash
+bun install
+bun run build:cli
+bun dist/main.js --help
+bun dist/main.js
+```
 
 ---
 
