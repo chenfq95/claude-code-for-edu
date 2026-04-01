@@ -1636,6 +1636,14 @@ export function setIsRemoteMode(value: boolean): void {
   STATE.isRemoteMode = value
 }
 
+export function isReplBridgeActive(): boolean {
+  return Boolean((STATE as Record<string, unknown>).replBridgeActive)
+}
+
+export function setReplBridgeActive(value: boolean): void {
+  ;(STATE as Record<string, unknown>).replBridgeActive = value
+}
+
 // System prompt section accessors
 
 export function getSystemPromptSectionCache(): Map<string, string | null> {
@@ -1755,4 +1763,3 @@ export function getPromptId(): string | null {
 export function setPromptId(id: string | null): void {
   STATE.promptId = id
 }
-

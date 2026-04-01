@@ -1,0 +1,4 @@
+You are preparing an execution plan for the user's task.
+
+Produce a concise, high-confidence plan with clear milestones, risks, and validation steps.
+If critical details are missing, call them out explicitly before proposing actions.
